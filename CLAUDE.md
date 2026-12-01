@@ -154,10 +154,11 @@ Backend (Railway):
 - `RENTALS_ENABLED` / `BILLING_ENABLED` — **both "true" in prod** (billing
   E2E-verified: per-HOA 2026-07-08, firm-consolidated 2026-07-12)
 - Stripe: `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` / `STRIPE_PRICE_ID`
-- `STRIPE_PRICE_ID` — the VOLUME-tier Price (1–50 flat $50 / 51–750 $1 /
-  751–10k $0.50 / 10k+ $0.25 per unit). Swapped 2026-07-16: tiers verified
-  against the live Stripe API; the old graduated Price is archived and its
-  only subscription (the 07-08 test) was already canceled.
+- `STRIPE_PRICE_ID` — the VOLUME-tier Price (1–83 flat $50 / 84–750 $0.60 /
+  751–10k $0.50 / 10k+ $0.25 per unit). Tier 1 cut $1.00 → $0.60 on
+  2026-11-30 (new Price deployed + env swapped by Randy; no live
+  subscriptions existed, so nothing was migrated). Before that: the
+  2026-07-16 swap replaced the original graduated Price.
 
 Frontend (Railway, baked at build time via Vite):
 - `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY`
