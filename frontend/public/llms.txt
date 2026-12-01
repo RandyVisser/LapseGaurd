@@ -47,7 +47,7 @@ condominium insurance and compliance.
 
 ## Product
 
-- [condo.insure home](https://www.condo.insure/): Product overview, feature detail and pricing. Pricing is per unit per month — $1.00 up to 750 units, $0.50 for 751–10,000, $0.25 above 10,000, with a $50/month minimum and a 90-day free trial.
+- [condo.insure home](https://www.condo.insure/): Product overview, feature detail and pricing. Pricing is per unit per month — $0.60 up to 750 units, $0.50 for 751–10,000, $0.25 above 10,000, with a $50/month minimum and a 90-day free trial.
 - [Security](https://www.condo.insure/security.html): How owner and association data is stored, who can see it, how documents are protected, and how AI parsing is handled.
 - [For unit owners](https://www.condo.insure/owners): What condo.insure is for owners — why associations ask for HO-6 proof, how to send a declarations page, and an optional free HO-6 quote.
 

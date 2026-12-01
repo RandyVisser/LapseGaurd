@@ -52,7 +52,7 @@ function referralEmail(assocName) {
     '',
     'Owners email or upload their declaration page, it checks the coverage against the association\'s requirements, and it sends renewal reminders before policies lapse. The board or manager sees every unit\'s status on one dashboard instead of chasing paperwork.',
     '',
-    'It\'s $1 per unit per month ($50/month minimum) with a 90-day free trial, and they build the unit list from public property records. Might be worth a look:',
+    'It\'s $0.60 per unit per month ($50/month minimum) with a 90-day free trial, and they build the unit list from public property records. Might be worth a look:',
     REFERRAL_URL,
     '',
     'Thanks,',

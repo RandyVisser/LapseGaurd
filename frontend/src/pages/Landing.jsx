@@ -310,7 +310,7 @@ export default function Landing() {
             <p className="owner-hint">Unit owner? Got our postcard? <Link to="/owners">Start here →</Link></p>
             <div className="trust">
               <span><span className="chk">✓</span> 90 days free — no credit card</span>
-              <span><span className="chk">✓</span> $1/unit/mo, every feature</span>
+              <span><span className="chk">✓</span> $0.60/unit/mo, every feature</span>
               <span><span className="chk">✓</span> Owners can email their dec page in — no login</span>
               <span><span className="chk">✓</span> Built by a team from Florida condo insurance</span>
             </div>
@@ -523,7 +523,7 @@ export default function Landing() {
             <div className="tier feat">
               <div className="tag">Most associations</div>
               <div className="band">Up to 750 units</div>
-              <div className="tprice">$1.00<span className="u">/unit/mo</span></div>
+              <div className="tprice">$0.60<span className="u">/unit/mo</span></div>
               <div className="tnote">$50/mo minimum</div>
             </div>
             <div className="tier">
@@ -553,7 +553,7 @@ export default function Landing() {
               </ul>
             </div>
             <div className="pf-right">
-              <div className="price-eg">A 120-unit association pays <b>$120/month</b>.</div>
+              <div className="price-eg">A 120-unit association pays <b>$72/month</b>.</div>
               <Link className="btn btn-primary btn-block" to="/signup">Set up my association</Link>
               <Link className="price-alt" to="/signup/firm">Manage several? Create a firm account →</Link>
               <div className="price-mini">$50/mo minimum · no setup fee · cancel anytime</div>
@@ -650,7 +650,7 @@ export default function Landing() {
             </details>
             <details className="faq-item">
               <summary>What does it cost?</summary>
-              <p>Most associations pay <a className="inline-link" href="/guides/ho6-compliance-cost-calculator.html">$1 per unit, per month, with a $50/month minimum</a>. Larger portfolios receive automatic volume discounts. No setup fee, and you can start free.</p>
+              <p>Most associations pay <a className="inline-link" href="/guides/ho6-compliance-cost-calculator.html">$0.60 per unit, per month, with a $50/month minimum</a>. Larger portfolios receive automatic volume discounts. No setup fee, and you can start free.</p>
             </details>
             <details className="faq-item">
               <summary>We manage multiple associations — does this work as a portfolio?</summary>

@@ -41,7 +41,7 @@ BILLING_ENABLED = os.environ.get("BILLING_ENABLED", "").lower() == "true"
 STRIPE_SECRET_KEY = os.environ.get("STRIPE_SECRET_KEY", "")
 STRIPE_PRICE_ID = os.environ.get("STRIPE_PRICE_ID", "")
 STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET", "")
-DEFAULT_UNIT_RATE_CENTS = int(os.environ.get("UNIT_RATE_CENTS", "100"))  # $1.00/unit/mo
+DEFAULT_UNIT_RATE_CENTS = int(os.environ.get("UNIT_RATE_CENTS", "60"))  # $0.60/unit/mo
 
 try:
     import stripe  # optional dep; absent locally is fine while dormant
@@ -91,14 +91,15 @@ async def _billable_units(conn: asyncpg.Connection, hoa_id: str) -> int:
 
 
 def _volume_monthly_cents(units: int) -> int:
-    """VOLUME pricing (since 2026-07-12): every unit is billed at the rate of
-    the tier the TOTAL lands in — ≤750 @ $1.00, 751–10,000 @ $0.50, 10,000+ @
-    $0.25, $50/mo minimum. Mirror of the Stripe volume price AND the landing
-    #pricing copy — the three must agree. (In Stripe: volume tiers with the
-    minimum modeled as a $50 flat fee on the 1–50 tier.)"""
+    """VOLUME pricing (since 2026-07-12; first tier cut $1.00 → $0.60 on
+    2026-11-30): every unit is billed at the rate of the tier the TOTAL lands
+    in — ≤750 @ $0.60, 751–10,000 @ $0.50, 10,000+ @ $0.25, $50/mo minimum.
+    Mirror of the Stripe volume price AND the landing #pricing copy — the three
+    must agree. (In Stripe: volume tiers with the minimum modeled as a $50 flat
+    fee on a 1–83 tier, since 83 × $0.60 = $49.80 < $50 ≤ 84 × $0.60.)"""
     if units <= 0:
         return 0
-    rate = 100 if units <= 750 else 50 if units <= 10000 else 25
+    rate = 60 if units <= 750 else 50 if units <= 10000 else 25
     return max(units * rate, 5000)
 
 

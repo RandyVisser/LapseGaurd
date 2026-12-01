@@ -75,7 +75,7 @@
           "name": "How much does condo.insure cost?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "$1.00 per unit per month for associations up to 750 units, $0.50 per unit from 751 to 10,000 units, and $0.25 per unit above 10,000, with a $50 per month minimum. Pricing is volume-based, so every unit bills at the rate of the tier the total lands in. There is a 90-day free trial and no setup fee. A 120-unit association pays $120 per month."
+            "text": "$0.60 per unit per month for associations up to 750 units, $0.50 per unit from 751 to 10,000 units, and $0.25 per unit above 10,000, with a $50 per month minimum. Pricing is volume-based, so every unit bills at the rate of the tier the total lands in. There is a 90-day free trial and no setup fee. A 120-unit association pays $72 per month."
           }
         },
         {
@@ -118,7 +118,7 @@
 
   <p class="g-lede">
     What compliance tracking costs your association, worked out here rather than after a sales
-    call. <strong>$1.00 per unit per month</strong> up to 750 units, <strong>$0.50</strong>
+    call. <strong>$0.60 per unit per month</strong> up to 750 units, <strong>$0.50</strong>
     from 751 to 10,000, <strong>$0.25</strong> above that, with a <strong>$50/month
     minimum</strong>. Ninety-day free trial, no setup fee, no email required to see the number.
   </p>
@@ -133,7 +133,7 @@
       <span class="lab">JavaScript required for the calculator</span>
       <p>
         The arithmetic is simple enough by hand: <strong>units × your tier rate</strong>, or
-        $50, whichever is higher. $1.00/unit up to 750 units, $0.50 for 751–10,000, $0.25
+        $50, whichever is higher. $0.60/unit up to 750 units, $0.50 for 751–10,000, $0.25
         above 10,000. Every unit bills at the rate of the tier your <em>total</em> lands in.
       </p>
     </div>
@@ -171,7 +171,7 @@
     <caption>Volume pricing — every unit bills at the rate of the tier your total lands in.</caption>
     <thead><tr><th>Units</th><th>Rate per unit / month</th><th>Example</th></tr></thead>
     <tbody>
-      <tr><td>1 – 750</td><td>$1.00</td><td>120 units → $120/mo</td></tr>
+      <tr><td>1 – 750</td><td>$0.60</td><td>120 units → $72/mo</td></tr>
       <tr><td>751 – 10,000</td><td>$0.50</td><td>1,000 units → $500/mo</td></tr>
       <tr><td>10,001 +</td><td>$0.25</td><td>12,000 units → $3,000/mo</td></tr>
     </tbody>
@@ -182,7 +182,7 @@
     <span class="lab">Volume, not graduated — and there's a cliff</span>
     <p>
       Every unit bills at one rate, chosen by your total. That means <strong>751 units costs
-      less than 750</strong> — $375.50 versus $750. It's a known consequence of keeping
+      less than 750</strong> — $375.50 versus $450. It's a known consequence of keeping
       pricing simple enough to quote in one sentence, and it favors you at the boundary.
     </p>
   </div>
@@ -292,7 +292,7 @@
 (function () {
   var TIER_1_MAX = 750
   var TIER_2_MAX = 10000
-  var RATE_1 = 1.00
+  var RATE_1 = 0.60
   var RATE_2 = 0.50
   var RATE_3 = 0.25
   var MINIMUM = 50
@@ -321,10 +321,10 @@
     if (units <= 0) {
       note.textContent = 'Enter your unit count.'
     } else if (m === MINIMUM && units * (units <= TIER_1_MAX ? RATE_1 : RATE_2) < MINIMUM) {
-      note.innerHTML = 'Below 50 units the <b>$' + MINIMUM + '/month minimum</b> applies, so '
+      note.innerHTML = 'Below 84 units the <b>$' + MINIMUM + '/month minimum</b> applies, so '
         + units + ' units bill at $' + MINIMUM + ' rather than $' + (units * RATE_1).toFixed(2) + '.'
     } else {
-      var tier = units <= TIER_1_MAX ? '$1.00' : units <= TIER_2_MAX ? '$0.50' : '$0.25'
+      var tier = units <= TIER_1_MAX ? '$0.60' : units <= TIER_2_MAX ? '$0.50' : '$0.25'
       note.innerHTML = 'An association of ' + units.toLocaleString('en-US') + ' units falls in the <b>' + tier
         + '/unit</b> tier. That’s <b>' + usd(m * 12, 0) + '</b> a year, with a 90-day free trial before anything bills.'
     }

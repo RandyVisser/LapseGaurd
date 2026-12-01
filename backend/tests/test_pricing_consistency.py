@@ -10,7 +10,7 @@ to change together or invoices diverge from what customers were shown:
   4. the live Stripe Price        NOT testable here — a live API call. If the
                                   tiers below change, re-verify Stripe by hand.
 
-Rates: <=750 units $1.00/unit, 751-10,000 $0.50/unit, >10,000 $0.25/unit,
+Rates: <=750 units $0.60/unit, 751-10,000 $0.50/unit, >10,000 $0.25/unit,
 with a $50/month minimum. Volume (not graduated): every unit bills at the rate
 of the tier the TOTAL lands in.
 """
@@ -23,7 +23,7 @@ REPO = Path(__file__).resolve().parent.parent.parent
 LANDING = REPO / "frontend" / "src" / "pages" / "Landing.jsx"
 LISTING_KIT = REPO / "docs" / "g2-capterra-listing-kit.md"
 
-TIER_1_RATE, TIER_2_RATE, TIER_3_RATE = 100, 50, 25  # cents per unit
+TIER_1_RATE, TIER_2_RATE, TIER_3_RATE = 60, 50, 25  # cents per unit
 TIER_1_MAX, TIER_2_MAX = 750, 10_000
 MINIMUM_CENTS = 5000
 
@@ -37,9 +37,9 @@ class TestVolumeMonthlyCents:
 
     def test_fifty_dollar_minimum(self):
         assert _volume_monthly_cents(1) == MINIMUM_CENTS
-        assert _volume_monthly_cents(49) == MINIMUM_CENTS
-        assert _volume_monthly_cents(50) == MINIMUM_CENTS  # 50 units x $1 == the minimum
-        assert _volume_monthly_cents(51) == 51 * TIER_1_RATE  # above it, per-unit wins
+        assert _volume_monthly_cents(50) == MINIMUM_CENTS
+        assert _volume_monthly_cents(83) == MINIMUM_CENTS  # 83 x $0.60 = $49.80 < the minimum
+        assert _volume_monthly_cents(84) == 84 * TIER_1_RATE  # $50.40 — above it, per-unit wins
 
     def test_zero_units_is_free(self):
         assert _volume_monthly_cents(0) == 0
@@ -52,8 +52,8 @@ class TestVolumeMonthlyCents:
         assert _volume_monthly_cents(751) < _volume_monthly_cents(750)
 
     def test_landing_page_example_still_true(self):
-        """The landing states: 'A 120-unit association pays $120/month.'"""
-        assert _volume_monthly_cents(120) == 12_000
+        """The landing states: 'A 120-unit association pays $72/month.'"""
+        assert _volume_monthly_cents(120) == 7_200
 
 
 class TestPublishedCopyMatches:
@@ -62,9 +62,9 @@ class TestPublishedCopyMatches:
 
     def test_landing_tier_prices(self):
         prices = re.findall(r'className="tprice">\$([0-9.]+)', self._landing())
-        assert prices == ["1.00", "0.50", "0.25"], (
+        assert prices == ["0.60", "0.50", "0.25"], (
             f"Landing #pricing tiers are {prices}; _volume_monthly_cents implies "
-            "['1.00', '0.50', '0.25']. Change both, plus the Stripe Price."
+            "['0.60', '0.50', '0.25']. Change both, plus the Stripe Price."
         )
 
     def test_landing_states_the_minimum(self):
@@ -110,7 +110,7 @@ class TestPublishedCopyMatches:
             rate = r1 if units <= t1_max else r2 if units <= t2_max else r3
             return max(units * rate, minimum)
 
-        for units in (0, 1, 25, 49, 50, 51, 120, 500, 749, 750, 751, 1000,
+        for units in (0, 1, 25, 49, 50, 51, 83, 84, 120, 500, 749, 750, 751, 1000,
                       9999, 10_000, 10_001, 25_000):
             assert round(js_monthly(units) * 100) == _volume_monthly_cents(units), (
                 f"At {units} units the calculator says ${js_monthly(units):,.2f} but "
@@ -123,6 +123,6 @@ class TestPublishedCopyMatches:
         if not LISTING_KIT.exists():
             return  # kit is optional; nothing to check
         kit = LISTING_KIT.read_text()
-        for rate in ("$1.00", "$0.50", "$0.25"):
+        for rate in ("$0.60", "$0.50", "$0.25"):
             assert rate in kit, f"Listing kit no longer quotes the {rate} tier."
         assert "$50" in kit, "Listing kit no longer quotes the $50/month minimum."

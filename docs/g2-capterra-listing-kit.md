@@ -90,12 +90,12 @@ copy. **This listing is now a fourth place.** If pricing changes, update it here
 too or the listing contradicts the invoice.
 
 - **Model:** per unit, per month · **Free trial:** 90 days · **No setup fee**
-- **1–750 units:** $1.00 / unit / month
+- **1–750 units:** $0.60 / unit / month
 - **751–10,000 units:** $0.50 / unit / month
 - **10,000+ units:** $0.25 / unit / month
 - **Minimum:** $50 / month
 - Volume pricing — every unit bills at the rate of the tier the *total* lands in
-- Example to enter: *a 120-unit association pays $120/month*
+- Example to enter: *a 120-unit association pays $72/month*
 - Management firms: no $50 minimum on the firm bulk rate
 
 Starting price to enter: **$50.00 / month**
