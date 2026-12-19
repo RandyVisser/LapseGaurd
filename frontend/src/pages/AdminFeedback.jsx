@@ -510,6 +510,239 @@ function PagesCard() {
   )
 }
 
+// --- Visitors: one row per browser, with its journey --------------------------
+// At this traffic volume, reading individual paths beats aggregate charts.
+const STEP_LABELS = {
+  landing_view: 'Landed on the homepage',
+  section_features: 'Scrolled to features',
+  section_stakes: 'Scrolled to "the stakes"',
+  section_how: 'Scrolled to how it works',
+  pricing_view: 'Saw pricing',
+  section_faq: 'Scrolled to FAQ',
+  section_cta: 'Reached the final CTA',
+  tour_play: 'Played the tour video',
+  demo_click: 'Clicked Book a demo',
+  signup_started: 'Started signup',
+  signup_completed: 'Finished signup',
+  owner_view: 'Owner page',
+  owner_quote_click: 'Clicked owner quote',
+  owner_referral_copy: 'Copied board referral',
+  owner_referral_email: "Sent 'tell my board' email",
+  vista_royale_view: 'Vista Royale page',
+  guide_cta_seen: 'Reached the guide CTA',
+  guide_signup_click: 'Clicked Start free (guide)',
+  guide_quote_click: 'Clicked quote (guide)',
+  guide_inline_click: 'Clicked the in-article CTA',
+  invite_accepted: 'Accepted an owner invite',
+  owner_upload: 'Uploaded a dec page',
+}
+const KEY_STEPS = new Set(['pricing_view', 'tour_play', 'demo_click', 'signup_started',
+  'signup_completed', 'guide_signup_click', 'section_cta'])
+
+function stepLabel(s) {
+  if (s.name === 'guide_view') return `Read: ${guideLabel(s.path)}`
+  return STEP_LABELS[s.name] || s.name.replace(/_/g, ' ')
+}
+
+const INTENT_META = {
+  hot: ['Hot', 'bg-[#001842] text-white border-[#001842]',
+    'Clicked demo or started signup'],
+  warm: ['Warm', 'bg-[#E7EEFA] text-[#014AC5] border-[#C7DBF5]',
+    'Saw pricing, watched the tour, reached the final CTA, or came back another day'],
+  browsing: ['Browsing', 'bg-slate-50 text-[#8493A8] border-slate-200', 'Looked around'],
+}
+
+function ago(iso) {
+  const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000)
+  if (m < 60) return `${Math.max(m, 1)}m ago`
+  if (m < 60 * 24) return `${Math.round(m / 60)}h ago`
+  return `${Math.round(m / 1440)}d ago`
+}
+
+function offset(fromIso, iso) {
+  const s = Math.max(0, Math.round((new Date(iso) - new Date(fromIso)) / 1000))
+  if (s >= 86400) return `day +${Math.floor(s / 86400)}`
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60
+  return h ? `+${h}h${String(m).padStart(2, '0')}` : `+${m}:${String(r).padStart(2, '0')}`
+}
+
+function Pill({ cls, children, title }) {
+  return (
+    <span title={title} className={`text-[9px] font-semibold px-1.5 py-0.5 rounded border flex-shrink-0 ${cls}`}>
+      {children}
+    </span>
+  )
+}
+
+function VisitorRow({ v }) {
+  const [open, setOpen] = useState(false)
+  const [iLabel, iCls, iTitle] = INTENT_META[v.intent] || INTENT_META.browsing
+  const [bLabel, bCls] = BUCKET_META[v.source_bucket] || BUCKET_META.referral
+  const furthest = v.steps.filter(s => KEY_STEPS.has(s.name)).map(stepLabel)
+  const lastStep = v.steps[v.steps.length - 1]
+  return (
+    <div className="border-t border-[#F1F4F9] first:border-t-0">
+      <button onClick={() => setOpen(o => !o)} className="w-full text-left py-2 flex items-start gap-3 hover:bg-slate-50/60 rounded">
+        <span className="w-16 flex-shrink-0 text-[11px] text-[#8493A8] pt-0.5" style={{ fontFamily: MONO }}>
+          {ago(v.last_seen)}
+        </span>
+        <span className="flex-1 min-w-0">
+          <span className="flex items-center gap-1.5 flex-wrap">
+            <Pill cls={iCls} title={iTitle}>{iLabel}</Pill>
+            <Pill cls={bCls}>{bLabel}</Pill>
+            <span className="text-xs text-[#54627A] truncate">{v.source}</span>
+            {v.days_seen > 1 && (
+              <span className="text-[10px] font-semibold text-[#014AC5]" title="Distinct days this browser visited in the window">
+                ↻ {v.days_seen} days
+              </span>
+            )}
+            {v.became && <Pill cls="bg-[#E2F4EC] text-[#0E8E68] border-[#BFE5D5]">{v.became}</Pill>}
+          </span>
+          <span className="block text-xs text-[#0B1B33] mt-0.5 truncate">
+            {furthest.length ? furthest.join(' → ') : (lastStep ? `Last: ${stepLabel(lastStep)}` : '—')}
+          </span>
+          <span className="block text-[10px] text-[#8493A8] mt-0.5 truncate">
+            {[v.where, v.device, `${v.steps_total} step${v.steps_total === 1 ? '' : 's'}`].filter(Boolean).join(' · ')}
+          </span>
+        </span>
+        <span className="text-[#8493A8] text-xs pt-0.5">{open ? '▾' : '▸'}</span>
+      </button>
+      {open && (
+        <ol className="ml-[4.75rem] mb-3 border-l border-[#DCE3EC] pl-3 space-y-1">
+          {v.steps_total > v.steps.length && (
+            <li className="text-[10px] text-[#8493A8]">… {v.steps_total - v.steps.length} earlier steps</li>
+          )}
+          {v.steps.map((s, i) => (
+            <li key={i} className="flex items-baseline gap-2">
+              <span className="w-14 flex-shrink-0 text-[10px] text-[#8493A8]" style={{ fontFamily: MONO }}>
+                {offset(v.steps[0].at, s.at)}
+              </span>
+              <span className={`text-xs ${KEY_STEPS.has(s.name) ? 'font-semibold text-[#0B1B33]' : 'text-[#54627A]'}`}
+                title={s.path || ''}>
+                {stepLabel(s)}
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
+  )
+}
+
+function CampaignTable({ rows }) {
+  const cols = [['visitors', 'Visitors'], ['landed', 'Landed'], ['pricing', 'Pricing'],
+    ['demo', 'Demo/tour'], ['started', 'Started'], ['signed_up', 'Signed up'], ['returned', 'Came back']]
+  return (
+    <div>
+      <Eyebrow>Outbound campaigns (tagged links)</Eyebrow>
+      {!rows.length ? (
+        <p className="text-xs text-[#8493A8]">
+          No tagged visits in this window. Outreach links only show up here if they carry a tag
+          — use the links in docs/utm-conventions.md (e.g. ?utm_source=linkedin&amp;utm_campaign=broward-pm).
+        </p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="text-[#8493A8]">
+                <th className="text-left font-medium py-1 pr-2">Tag</th>
+                {cols.map(([k, l]) => <th key={k} className="text-right font-medium py-1 px-1.5 whitespace-nowrap">{l}</th>)}
+              </tr>
+            </thead>
+            <tbody style={{ fontVariantNumeric: 'tabular-nums' }}>
+              {rows.map(r => (
+                <tr key={r.utm} className="border-t border-[#F1F4F9]">
+                  <td className="py-1.5 pr-2 text-[#54627A] truncate max-w-[14rem]" style={{ fontFamily: MONO }} title={r.utm}>
+                    {r.utm.replace(/utm_source=|utm_campaign=|src=/g, '').replace(/&/g, ' · ')}
+                  </td>
+                  {cols.map(([k]) => (
+                    <td key={k} style={{ fontFamily: MONO }}
+                      className={`py-1.5 px-1.5 text-right ${r[k] ? 'font-semibold text-[#0B1B33]' : 'text-[#C6CFDC]'}`}>
+                      {r[k] || '·'}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function VisitorsCard() {
+  const [data, setData] = useState(null)
+  const [failed, setFailed] = useState(false)
+  const [days, setDays] = useState(30)
+  const [scope, setScope] = useState('prospects')
+  const [intent, setIntent] = useState('any')
+  useEffect(() => {
+    setData(null)
+    apiGet(`/analytics/visitors?days=${days}&scope=${scope}`).then(setData).catch(() => setFailed(true))
+  }, [days, scope])
+  if (failed) return null
+
+  const list = (data?.visitors || []).filter(v => intent === 'any' || v.intent === intent)
+  const counts = (data?.visitors || []).reduce((m, v) => ({ ...m, [v.intent]: (m[v.intent] || 0) + 1 }), {})
+
+  return (
+    <div className="bg-white rounded-xl border border-[#E8ECF2] shadow-sm p-5 mb-6">
+      <div className="flex items-center justify-between gap-3 flex-wrap mb-4">
+        <div>
+          <p className="font-semibold text-[#0B1B33]">Visitors</p>
+          <p className="text-xs text-[#8493A8] mt-0.5">
+            Each browser's path through the site. Click a row for the full journey.
+          </p>
+        </div>
+        <div className="flex items-center gap-2 flex-wrap">
+          <Toggle options={[[7, '7d'], [30, '30d'], [90, '90d']]} value={days} onChange={setDays} />
+          <Toggle options={[['prospects', 'Prospects'], ['all', 'Everyone']]} value={scope} onChange={setScope} />
+        </div>
+      </div>
+
+      {!data ? (
+        <div className="h-40 bg-slate-50 rounded animate-pulse" />
+      ) : (
+        <div className="space-y-5">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            {[
+              ['All visitors', data.totals.visitors, 'text-[#0B1B33]', 'Every non-bot browser in the window, guide readers included'],
+              ['Prospects', data.totals.prospects, 'text-[#014AC5]', 'Touched the homepage, pricing, tour, demo or signup'],
+              ['Came back', data.totals.returning, 'text-[#014AC5]', 'Prospects seen on more than one day'],
+              ['Hot', counts.hot || 0, 'text-[#001842]', 'Among the listed visitors: clicked demo or started signup'],
+            ].map(([label, n, cls, title]) => (
+              <div key={label} title={title} className="rounded-lg border border-[#E8ECF2] px-3 py-2.5">
+                <p style={{ fontFamily: MONO }} className={`text-xl font-bold ${cls}`}>{n}</p>
+                <p className="text-[11px] text-[#54627A] leading-tight mt-0.5">{label}</p>
+              </div>
+            ))}
+          </div>
+
+          <CampaignTable rows={data.campaigns || []} />
+
+          <div>
+            <div className="flex items-center justify-between gap-3 flex-wrap mb-1">
+              <Eyebrow>Most recent {list.length === 50 ? '50 ' : ''}visitors</Eyebrow>
+              <Toggle
+                options={[['any', 'All'], ['hot', `Hot ${counts.hot || 0}`], ['warm', `Warm ${counts.warm || 0}`],
+                  ['browsing', `Browsing ${counts.browsing || 0}`]]}
+                value={intent} onChange={setIntent} />
+            </div>
+            {list.length === 0 ? (
+              <p className="text-xs text-[#8493A8] py-3">No visitors match in this window.</p>
+            ) : (
+              <div className="max-h-[32rem] overflow-y-auto pr-1">
+                {list.map(v => <VisitorRow key={`${v.id}-${v.first_seen}`} v={v} />)}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
 export default function AdminFeedback() {
   usePageTitle('Feedback')
   const [items, setItems] = useState(null)
@@ -534,6 +767,7 @@ export default function AdminFeedback() {
       <Nav role="hoa_admin" title="Feedback" />
       <main className="max-w-3xl mx-auto px-4 py-8">
         <FunnelCard />
+        <VisitorsCard />
         <PagesCard />
         <div className="flex items-center justify-between mb-5">
           <div>

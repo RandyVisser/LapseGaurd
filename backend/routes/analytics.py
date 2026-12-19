@@ -432,6 +432,165 @@ async def pages(
     }
 
 
+# --- Visitor journeys (2026-12-19) --------------------------------------------
+# At ~5 landing visitors a week, aggregate charts can't say why nobody converts;
+# reading each visitor's path can. session_id lives in localStorage, so one id
+# is one browser across visits — days_seen > 1 is a real return visit.
+
+# A "prospect" touched the buyer-facing surface. Owner mailer pages
+# (owner_view, vista_royale_view) and guide-only reads are not buyers; they show
+# under scope=all.
+_PROSPECT_EVENTS = ["landing_view", "pricing_view", "signup_started",
+                    "signup_completed", "demo_click", "tour_play", "guide_signup_click"]
+_HOT_EVENTS = {"signup_started", "signup_completed", "demo_click", "guide_signup_click"}
+_WARM_EVENTS = {"pricing_view", "tour_play", "section_cta"}
+
+# Assistants that self-tag outbound links (ChatGPT appends utm_source=chatgpt.com)
+# — those are AI referrals, not campaigns we placed.
+_AI_UTM = [("chatgpt", "ChatGPT"), ("openai", "ChatGPT"), ("copilot", "Copilot"),
+           ("perplexity", "Perplexity"), ("gemini", "Gemini"), ("claude", "Claude")]
+
+
+def _visitor_source(utm: str | None, referrer: str | None):
+    """(bucket, label) like _classify_referrer, but an assistant's self-applied
+    utm tag counts as an AI referral rather than one of our campaigns."""
+    low = (utm or "").lower()
+    for needle, label in _AI_UTM:
+        if needle in low:
+            return "ai", label
+    return _classify_referrer(referrer, utm)
+
+
+def _intent(names: set, days_seen: int) -> str:
+    if names & _HOT_EVENTS:
+        return "hot"
+    if names & _WARM_EVENTS or (days_seen > 1 and "landing_view" in names):
+        return "warm"
+    return "browsing"
+
+
+@router.get("/analytics/visitors")
+async def visitors(
+    days: int = 30,
+    scope: str = "prospects",
+    user: AuthUser = Depends(get_current_user),
+    conn: asyncpg.Connection = Depends(get_conn),
+):
+    """The 50 most recently active visitors with their ordered journey, plus a
+    per-campaign rollup of tagged outbound traffic. Super-user only. Reads
+    human_events (bot/scanner-filtered); no IP/UA exists to expose."""
+    if user.role != "super_user":
+        raise HTTPException(status_code=403, detail="Super-user only")
+    days = max(1, min(days, 90))
+    everyone = scope == "all"
+
+    sess_rows = await conn.fetch(
+        """SELECT coalesce(session_id, id::text) AS sid,
+                  min(created_at) AS first_seen, max(created_at) AS last_seen,
+                  count(distinct (created_at AT TIME ZONE 'America/New_York')::date) AS days_seen,
+                  bool_or(name = ANY($2::text[])) AS is_prospect
+           FROM human_events
+           WHERE created_at > now() - make_interval(days => $1)
+           GROUP BY 1""",
+        days, _PROSPECT_EVENTS,
+    )
+    totals = {"visitors": len(sess_rows),
+              "prospects": sum(1 for r in sess_rows if r["is_prospect"]),
+              "returning": sum(1 for r in sess_rows if r["is_prospect"] and r["days_seen"] > 1)}
+    picked = sorted((r for r in sess_rows if everyone or r["is_prospect"]),
+                    key=lambda r: r["last_seen"], reverse=True)[:50]
+    sids = [r["sid"] for r in picked]
+
+    ev_rows = await conn.fetch(
+        """SELECT coalesce(session_id, id::text) AS sid, name, path, created_at,
+                  utm, referrer, device, browser, geo_city, geo_region, geo_country
+           FROM human_events
+           WHERE coalesce(session_id, id::text) = ANY($1::text[])
+             AND created_at > now() - make_interval(days => $2)
+           ORDER BY created_at""",
+        sids, days,
+    ) if sids else []
+    by_sid: dict[str, list] = defaultdict(list)
+    for r in ev_rows:
+        by_sid[r["sid"]].append(r)
+
+    # Which visitors became an account (signup attribution carries the session id).
+    became: dict[str, str] = {}
+    if sids:
+        for r in await conn.fetch(
+            """SELECT signup_attribution->>'session_id' AS sid, name, 'Association' AS kind FROM hoas
+               WHERE signup_attribution->>'session_id' = ANY($1::text[])
+               UNION ALL
+               SELECT signup_attribution->>'session_id', name, 'Firm' FROM pm_firms
+               WHERE signup_attribution->>'session_id' = ANY($1::text[])""",
+            sids,
+        ):
+            became[r["sid"]] = f'{r["kind"]}: {r["name"]}'
+
+    out = []
+    for s in picked:
+        evs = by_sid.get(s["sid"], [])
+        first = evs[0] if evs else None
+        utm = next((e["utm"] for e in evs if e["utm"]), None)
+        ref = next((e["referrer"] for e in evs if e["referrer"]), None)
+        bucket, label = _visitor_source(utm, ref)
+        geo = next((e for e in evs if e["geo_city"]), None)
+        dev = next((e for e in evs if e["device"]), None)
+        steps, last_key = [], None
+        for e in evs:
+            key = (e["name"], e["path"])
+            if key == last_key:
+                continue  # collapse repeated beacons (re-renders, tab refocus)
+            last_key = key
+            steps.append({"name": e["name"], "path": e["path"],
+                          "at": e["created_at"].isoformat()})
+        names = {e["name"] for e in evs}
+        out.append({
+            "id": s["sid"][-6:],  # short handle for the UI; full id never needed
+            "first_seen": s["first_seen"].isoformat(),
+            "last_seen": s["last_seen"].isoformat(),
+            "days_seen": s["days_seen"],
+            "intent": _intent(names, s["days_seen"]),
+            "source_bucket": bucket, "source": label,
+            "entry": first["path"] if first else None,
+            "where": (f'{geo["geo_city"]}, {geo["geo_region"]}' if geo and geo["geo_country"] == "US"
+                      else (f'{geo["geo_city"]}, {geo["geo_country"]}' if geo else None)),
+            "device": f'{dev["device"]} · {dev["browser"] or "other"}' if dev else None,
+            "became": became.get(s["sid"]),
+            "steps": steps[-40:],
+            "steps_total": len(steps),
+        })
+
+    # Tagged outbound, one row per first-touch tag. AI self-tags excluded.
+    camp_rows = await conn.fetch(
+        """WITH s AS (
+             SELECT coalesce(session_id, id::text) AS sid, max(utm) AS utm,
+                    bool_or(name = 'landing_view') AS landed,
+                    bool_or(name = 'pricing_view') AS pricing,
+                    bool_or(name IN ('demo_click', 'tour_play')) AS demo,
+                    bool_or(name = 'signup_started') AS started,
+                    bool_or(name = 'signup_completed') AS done,
+                    count(distinct (created_at AT TIME ZONE 'America/New_York')::date) > 1 AS returned
+             FROM human_events
+             WHERE created_at > now() - make_interval(days => $1)
+             GROUP BY 1)
+           SELECT utm, count(*) AS visitors,
+                  count(*) FILTER (WHERE landed) AS landed,
+                  count(*) FILTER (WHERE pricing) AS pricing,
+                  count(*) FILTER (WHERE demo) AS demo,
+                  count(*) FILTER (WHERE started) AS started,
+                  count(*) FILTER (WHERE done) AS signed_up,
+                  count(*) FILTER (WHERE returned) AS returned
+           FROM s WHERE utm IS NOT NULL
+           GROUP BY utm ORDER BY visitors DESC LIMIT 20""",
+        days,
+    )
+    campaigns = [dict(r) for r in camp_rows if _visitor_source(r["utm"], None)[0] != "ai"]
+
+    return {"days": days, "scope": "all" if everyone else "prospects",
+            "totals": totals, "visitors": out, "campaigns": campaigns}
+
+
 @router.get("/analytics/funnel")
 async def funnel(
     days: int = 7,
