@@ -16,8 +16,8 @@ The beacon reads these query keys (first-touch wins; the tag persists in
 
 ## The scheme
 
-- `utm_source` = the **channel**: `apollo` (cold email) | `mailer` (physical mail)
-- `utm_campaign` = the **segment**: `broward-pm` | `palmbeach-pm`
+- `utm_source` = the **channel**: `apollo` (cold email) | `mailer` (physical mail) | `linkedin` (personal outreach, see `docs/outreach-kit.md`) | `referral`
+- `utm_campaign` = the **segment**: `broward-pm` | `palmbeach-pm` | `miamidade-pm` | `warm-intro`
 - Printed mailers use the short `src=` alias instead (typeable off paper).
 
 **Spell the values identically every time.** The funnel buckets by the literal
